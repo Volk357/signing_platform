@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}{{ app_title }}{% endblock %}{% if org_short_name %} — {{ org_short_name }}{% endif %}</title>
+    <style>
+        :root {
+            --blue: #1F3864; --blue-light: #2E75B6; --blue-bg: #E8F4FD;
+            --green: #27AE60; --green-bg: #E8F8F0;
+            --red: #E74C3C; --red-bg: #FDEDEC;
+            --yellow: #F39C12; --yellow-bg: #FFF8E1;
+            --gray: #6C757D; --gray-light: #F8F9FA; --gray-border: #DEE2E6;
+            --shadow: 0 2px 8px rgba(0,0,0,0.08); --radius: 8px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: var(--gray-light); color: #333; line-height: 1.5; min-height: 100vh; }
+        a { color: var(--blue-light); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        .header { background: var(--blue); color: white; padding: 12px 24px;
+            display: flex; align-items: center; justify-content: space-between; box-shadow: var(--shadow); }
+        .header h1 { font-size: 18px; font-weight: 600; }
+        .header h1 span { opacity: 0.7; font-weight: 400; font-size: 14px; }
+        .header-nav { display: flex; align-items: center; gap: 6px; }
+        .header-nav a { color: rgba(255,255,255,0.8); font-size: 13px;
+            padding: 5px 10px; border-radius: 4px; transition: background 0.2s; }
+        .header-nav a:hover { color: white; text-decoration: none; background: rgba(255,255,255,0.12); }
+        .header-nav .sep { color: rgba(255,255,255,0.3); margin: 0 2px; }
+        .header-nav .user-badge { background: rgba(255,255,255,0.15); padding: 4px 10px;
+            border-radius: 12px; font-size: 12px; color: rgba(255,255,255,0.9); }
+        .header-nav .role-tag { font-size: 10px; text-transform: uppercase; opacity: 0.7; margin-left: 4px; }
+
+        .container { max-width: 960px; margin: 0 auto; padding: 24px 16px; }
+        .card { background: white; border-radius: var(--radius); box-shadow: var(--shadow); padding: 24px; margin-bottom: 20px; }
+        .card h2 { color: var(--blue); font-size: 20px; margin-bottom: 16px; }
+        .card h3 { color: var(--blue-light); font-size: 16px; margin-bottom: 12px; }
+
+        .btn { display: inline-block; padding: 10px 20px; border-radius: 6px; border: none;
+            cursor: pointer; font-size: 14px; font-weight: 500; text-decoration: none; transition: all 0.2s; }
+        .btn:hover { text-decoration: none; transform: translateY(-1px); }
+        .btn-primary { background: var(--blue-light); color: white; }
+        .btn-primary:hover { background: var(--blue); color: white; }
+        .btn-success { background: var(--green); color: white; }
+        .btn-success:hover { background: #219a52; color: white; }
+        .btn-danger { background: var(--red); color: white; }
+        .btn-danger:hover { background: #c0392b; color: white; }
+        .btn-outline { background: transparent; color: var(--blue-light); border: 1px solid var(--blue-light); }
+        .btn-outline:hover { background: var(--blue-bg); color: var(--blue); }
+        .btn-lg { padding: 14px 28px; font-size: 16px; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; }
+        .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        .form-group { margin-bottom: 16px; }
+        .form-group label { display: block; font-weight: 500; margin-bottom: 4px; font-size: 14px; color: #555; }
+        .form-control { width: 100%; padding: 10px 12px; border: 1px solid var(--gray-border);
+            border-radius: 6px; font-size: 14px; transition: border-color 0.2s; }
+        .form-control:focus { outline: none; border-color: var(--blue-light); box-shadow: 0 0 0 3px rgba(46,117,182,0.1); }
+
+        select.form-control { appearance: auto; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--gray-border); }
+        th { background: var(--gray-light); color: #555; font-weight: 600; font-size: 12px; text-transform: uppercase; }
+        tr:hover { background: #fafbfc; }
+
+        .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 12px; font-weight: 500; }
+        .badge-green { background: var(--green-bg); color: var(--green); }
+        .badge-blue { background: var(--blue-bg); color: var(--blue-light); }
+        .badge-yellow { background: var(--yellow-bg); color: var(--yellow); }
+        .badge-red { background: var(--red-bg); color: var(--red); }
+        .badge-gray { background: var(--gray-light); color: var(--gray); }
+
+        .flash { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
+        .flash-success { background: var(--green-bg); color: var(--green); border: 1px solid #c3e6cb; }
+        .flash-error { background: var(--red-bg); color: var(--red); border: 1px solid #f5c6cb; }
+
+        .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 20px; }
+        .status-card { background: var(--gray-light); border-radius: var(--radius); padding: 16px; text-align: center; }
+        .status-card .number { font-size: 32px; font-weight: 700; color: var(--blue); }
+        .status-card .label { font-size: 13px; color: var(--gray); }
+
+        .signer-list { list-style: none; }
+        .signer-item { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--gray-border); }
+        .signer-item:last-child { border-bottom: none; }
+        .signer-icon { width: 32px; height: 32px; border-radius: 50%; display: flex;
+            align-items: center; justify-content: center; margin-right: 12px;
+            font-size: 14px; font-weight: 700; color: white; flex-shrink: 0; }
+        .signer-icon.secretary { background: var(--blue-light); }
+        .signer-icon.expert { background: var(--green); }
+
+        .link-box { background: var(--blue-bg); border: 1px solid #b8d4e8; border-radius: 6px; padding: 12px 16px;
+            display: flex; align-items: center; gap: 12px; margin: 12px 0; word-break: break-all; font-size: 14px; }
+        .link-box input { flex: 1; border: none; background: transparent; font-size: 14px; outline: none; color: var(--blue); }
+
+        .progress-bar-wrap { background: var(--gray-border); border-radius: 4px; height: 8px; overflow: hidden; margin-top: 8px; }
+        .progress-bar-fill { height: 100%; background: var(--green); border-radius: 4px; transition: width 0.3s; }
+
+        .file-sign-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--gray-border); }
+        .file-sign-row:last-child { border-bottom: none; }
+        .file-sign-info { flex: 1; }
+        .file-sign-name { font-weight: 500; }
+        .file-sign-meta { font-size: 12px; color: var(--gray); }
+
+        .spinner { display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50%; border-top-color: white; animation: spin 0.8s linear infinite; vertical-align: middle; margin-right: 6px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .hidden { display: none !important; }
+
+        @media (max-width: 600px) {
+            .container { padding: 12px 8px; }
+            .card { padding: 16px; }
+            .status-grid { grid-template-columns: 1fr 1fr; }
+            .header { padding: 10px 12px; flex-wrap: wrap; gap: 8px; }
+            .header h1 { font-size: 15px; }
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    {% block header %}
+    <div class="header">
+        <h1><a href="/" style="color:white;text-decoration:none;">{{ app_title }}</a>{% if org_short_name %} <span>{{ org_short_name }}</span>{% endif %}</h1>
+        {% if current_user %}
+        <div class="header-nav">
+            <a href="{{ url_for('sessions.dashboard') }}">Сессии</a>
+            <a href="{{ url_for('sessions.create_session') }}">+ Новая</a>
+            {% if current_user.role == 'admin' %}
+            <a href="{{ url_for('admin.users_list') }}">Пользователи</a>
+            {% endif %}
+            <span class="sep">|</span>
+            <span class="user-badge">
+                {{ current_user.full_name or current_user.login }}
+                <span class="role-tag">{{ 'админ' if current_user.role == 'admin' else 'секр.' }}</span>
+            </span>
+            <a href="{{ url_for('auth.profile') }}">&#9881;</a>
+            <a href="{{ url_for('auth.logout') }}">Выход</a>
+        </div>
+        {% endif %}
+    </div>
+    {% endblock %}
+
+    <div class="container {% block container_class %}{% endblock %}">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+            {% for cat, msg in messages %}
+            <div class="flash flash-{{ cat }}">{{ msg }}</div>
+            {% endfor %}
+        {% endif %}
+        {% endwith %}
+        {% block content %}{% endblock %}
+    </div>
+
+    {% block scripts %}{% endblock %}
+</body>
+</html>

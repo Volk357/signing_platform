@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Новая сессия{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:600px; margin:0 auto;">
+    <h2>Создать сессию подписания</h2>
+    <form method="POST" enctype="multipart/form-data" id="createForm">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+        <div class="form-group">
+            <label>Название месторождения/участка *</label>
+            <input type="text" name="title" class="form-control"
+                   placeholder="Например: Южное, Приобское, Ванкорское" required>
+        </div>
+        <div class="form-group">
+            <label>Общее количество подписантов</label>
+            <input type="number" name="signers_count" class="form-control" value="5" min="1" max="50">
+        </div>
+        <div class="form-group">
+            <label>Срок действия ссылки (дней)</label>
+            <input type="number" name="expiry_days" class="form-control"
+                   value="{{ link_expiry_days }}" min="1" max="365">
+            <small style="color:var(--gray);">После истечения эксперты не смогут подписать</small>
+        </div>
+
+        <div class="form-group">
+            <label>Файлы для подписания (PDF, XML) *</label>
+
+            <!-- Зона Drag & Drop -->
+            <div id="dropZone" style="
+                border: 2px dashed var(--gray-border);
+                border-radius: var(--radius);
+                padding: 32px 16px;
+                text-align: center;
+                color: var(--gray);
+                cursor: pointer;
+                transition: all 0.2s;
+                margin-bottom: 8px;
+                background: var(--gray-light);
+            ">
+                <div id="dropIcon" style="font-size: 36px; margin-bottom: 8px;">📂</div>
+                <div id="dropText">
+                    Перетащите файлы сюда<br>
+                    <span style="font-size:13px;">или нажмите для выбора</span>
+                </div>
+                <div id="dropFileList" class="hidden" style="
+                    text-align: left; margin-top: 12px; font-size: 13px; color: #333;
+                "></div>
+            </div>
+
+            <!-- Скрытый file input -->
+            <input type="file" name="files" id="fileInput" multiple accept=".pdf,.xml"
+                   style="display:none;" required>
+            <small style="color:var(--gray);">Допустимы PDF и XML. Можно выбрать несколько файлов.</small>
+        </div>
+
+        <div style="margin-top:24px;">
+            <button type="submit" class="btn btn-success btn-lg" style="width:100%;">
+                Создать сессию и загрузить файлы
+            </button>
+        </div>
+    </form>
+</div>
+
+<script>
+(function() {
+    const dropZone = document.getElementById('dropZone');
+    const fileInput = document.getElementById('fileInput');
+    const dropText = document.getElementById('dropText');
+    const dropIcon = document.getElementById('dropIcon');
+    const dropFileList = document.getElementById('dropFileList');
+
+    // Клик по зоне → открыть диалог выбора файлов
+    dropZone.addEventListener('click', function() {
+        fileInput.click();
+    });
+
+    // Обновить список выбранных файлов
+    function updateFileList(files) {
+        if (files.length === 0) {
+            dropIcon.textContent = '📂';
+            dropText.innerHTML = 'Перетащите файлы сюда<br><span style="font-size:13px;">или нажмите для выбора</span>';
+            dropFileList.classList.add('hidden');
+            dropZone.style.borderColor = 'var(--gray-border)';
+            dropZone.style.background = 'var(--gray-light)';
+            return;
+        }
+
+        dropIcon.textContent = '✅';
+        dropText.innerHTML = '<strong>Выбрано файлов: ' + files.length + '</strong>';
+        dropZone.style.borderColor = 'var(--green)';
+        dropZone.style.background = 'var(--green-bg)';
+
+        let html = '';
+        for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            const ext = f.name.split('.').pop().toUpperCase();
+            const size = f.size < 1048576
+                ? (f.size / 1024).toFixed(1) + ' КБ'
+                : (f.size / 1048576).toFixed(1) + ' МБ';
+            html += '<div style="padding:4px 0; border-bottom:1px solid var(--gray-border);">'
+                  + '<strong>' + ext + '</strong> '
+                  + f.name + ' <span style="color:var(--gray);">(' + size + ')</span></div>';
+        }
+        dropFileList.innerHTML = html;
+        dropFileList.classList.remove('hidden');
+    }
+
+    // file input change
+    fileInput.addEventListener('change', function() {
+        updateFileList(this.files);
+    });
+
+    // Drag & Drop события
+    ['dragenter', 'dragover'].forEach(function(eventName) {
+        dropZone.addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            dropZone.style.borderColor = 'var(--blue-light)';
+            dropZone.style.background = 'var(--blue-bg)';
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(function(eventName) {
+        dropZone.addEventListener(eventName, function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (eventName === 'dragleave') {
+                if (fileInput.files.length > 0) {
+                    dropZone.style.borderColor = 'var(--green)';
+                    dropZone.style.background = 'var(--green-bg)';
+                } else {
+                    dropZone.style.borderColor = 'var(--gray-border)';
+                    dropZone.style.background = 'var(--gray-light)';
+                }
+            }
+        });
+    });
+
+    dropZone.addEventListener('drop', function(e) {
+        const dt = e.dataTransfer;
+        if (!dt || !dt.files || dt.files.length === 0) return;
+
+        // Фильтруем только допустимые расширения
+        const allowed = ['pdf', 'xml'];
+        const validFiles = [];
+        for (let i = 0; i < dt.files.length; i++) {
+            const ext = dt.files[i].name.split('.').pop().toLowerCase();
+            if (allowed.indexOf(ext) !== -1) {
+                validFiles.push(dt.files[i]);
+            }
+        }
+
+        if (validFiles.length === 0) {
+            alert('Допустимы только файлы PDF и XML');
+            return;
+        }
+
+        // Присваиваем файлы в input через DataTransfer
+        const transfer = new DataTransfer();
+        validFiles.forEach(function(f) { transfer.items.add(f); });
+        fileInput.files = transfer.files;
+
+        updateFileList(fileInput.files);
+    });
+
+    // Предотвращаем перетаскивание на всю страницу
+    document.addEventListener('dragover', function(e) { e.preventDefault(); });
+    document.addEventListener('drop', function(e) { e.preventDefault(); });
+})();
+</script>
+{% endblock %}

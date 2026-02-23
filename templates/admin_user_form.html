@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}{% if mode == 'create' %}Новый пользователь{% else %}Редактирование{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:500px; margin:0 auto;">
+    <h2>{% if mode == 'create' %}Новый пользователь{% else %}Редактирование: {{ edit_user.full_name or edit_user.login }}{% endif %}</h2>
+
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if mode == 'create' %}
+        <div class="form-group">
+            <label>Логин *</label>
+            <input type="text" name="login" class="form-control" placeholder="ivanov" required
+                   pattern="[a-zA-Z0-9._-]+" title="Латинские буквы, цифры, точка, дефис">
+            <small style="color:var(--gray);">Латинские буквы, цифры (ivanov, petrov.aa, sidorov-12)</small>
+        </div>
+        {% endif %}
+
+        <div class="form-group">
+            <label>ФИО</label>
+            <input type="text" name="full_name" class="form-control"
+                   placeholder="Иванов Иван Иванович"
+                   value="{{ edit_user.full_name if mode == 'edit' else '' }}">
+        </div>
+
+        <div class="form-group">
+            <label>Роль</label>
+            <select name="role" class="form-control">
+                <option value="secretary" {% if mode == 'edit' and edit_user.role == 'secretary' %}selected{% endif %}>
+                    Секретарь
+                </option>
+                <option value="admin" {% if mode == 'edit' and edit_user.role == 'admin' %}selected{% endif %}>
+                    Администратор
+                </option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>{% if mode == 'create' %}Пароль *{% else %}Новый пароль (оставьте пустым, если не менять){% endif %}</label>
+            <input type="password" name="{% if mode == 'create' %}password{% else %}new_password{% endif %}"
+                   class="form-control" placeholder="Минимум 6 символов"
+                   {% if mode == 'create' %}required{% endif %} minlength="6">
+        </div>
+
+        <div style="display:flex; gap:12px; margin-top:24px;">
+            <button type="submit" class="btn btn-primary">
+                {% if mode == 'create' %}Создать пользователя{% else %}Сохранить{% endif %}
+            </button>
+            <a href="{{ url_for('admin.users_list') }}" class="btn btn-outline">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

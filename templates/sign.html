@@ -1,0 +1,586 @@
+{% extends "base.html" %}
+{% block title %}Подписание — {{ session.title }}{% endblock %}
+
+{% block header %}
+<div class="header">
+    <h1>{{ app_title }} <span>{{ session.title }}</span></h1>
+</div>
+{% endblock %}
+
+{% block head %}
+<script src="https://www.cryptopro.ru/sites/default/files/products/cades/cadesplugin_api.js"></script>
+<style>
+    .modal-overlay {
+        position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+        background: rgba(0,0,0,0.6); z-index: 1000;
+        display: flex; align-items: center; justify-content: center;
+        padding: 20px;
+    }
+    .modal-content {
+        background: white; border-radius: 10px; width: 100%; max-width: 1000px;
+        height: 90vh; display: flex; flex-direction: column;
+        box-shadow: 0 8px 32px rgba(0,0,0,0.3);
+    }
+    .modal-header {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 14px 20px; border-bottom: 1px solid var(--gray-border);
+        flex-shrink: 0;
+    }
+    .modal-body {
+        flex: 1; overflow: hidden; position: relative;
+    }
+    .modal-body iframe, .modal-body embed {
+        width: 100%; height: 100%; border: none;
+    }
+    .modal-body pre {
+        margin: 0; padding: 16px; height: 100%; overflow: auto;
+        font-size: 13px; line-height: 1.5; background: var(--gray-light);
+        white-space: pre-wrap; word-break: break-all;
+    }
+    @media (max-width: 600px) {
+        .modal-content { height: 95vh; border-radius: 6px; }
+        .modal-header { padding: 10px 14px; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<!-- Статус плагина -->
+<div id="pluginStatus" class="card" style="text-align:center;">
+    <div class="spinner" style="border-color:var(--blue-light); border-top-color:var(--blue);
+         width:24px; height:24px; border-width:3px; margin-bottom:8px;"></div>
+    <p>Проверка КриптоПро Browser Plugin...</p>
+</div>
+
+<!-- Ошибка плагина -->
+<div id="pluginError" class="card hidden" style="text-align:center;">
+    <p style="color:var(--red); font-size:18px; margin-bottom:12px;">❌ КриптоПро Browser Plugin не обнаружен</p>
+    <p style="color:var(--gray); margin-bottom:16px;">Для подписания необходим КриптоПро ЭЦП Browser Plugin</p>
+    <a href="https://www.cryptopro.ru/products/cades/plugin" target="_blank" class="btn btn-primary">
+        Скачать плагин
+    </a>
+</div>
+
+<!-- Основной контент -->
+<div id="mainContent" class="hidden">
+
+    <!-- Статусы -->
+    <div class="status-grid">
+        <div class="status-card">
+            <div class="number">{{ status.total_files }}</div>
+            <div class="label">Файлов</div>
+        </div>
+        <div class="status-card">
+            <div class="number">{{ status.signers|length }}</div>
+            <div class="label">Уже подписали</div>
+        </div>
+        <div class="status-card">
+            <div class="number">{{ session.experts_count }}</div>
+            <div class="label">Всего нужно</div>
+        </div>
+    </div>
+
+    <!-- Выбор сертификата -->
+    <div class="card">
+        <h3>🔑 Выберите сертификат УКЭП</h3>
+        <div class="form-group">
+            <select id="certSelect" class="form-control" style="font-size:15px;">
+                <option value="">Загрузка сертификатов...</option>
+            </select>
+        </div>
+        <div id="certInfo" class="hidden" style="background:var(--gray-light); border-radius:6px; padding:12px; font-size:13px; margin-top:8px;">
+        </div>
+    </div>
+
+    <!-- Файлы для подписания -->
+    <div class="card">
+        <h3>📄 Файлы для подписания</h3>
+        <div id="filesList">
+            {% for f in files %}
+            <div class="file-sign-row" id="fileRow{{ f.id }}" data-file-id="{{ f.id }}">
+                <div class="file-sign-info">
+                    <div class="file-sign-name">{{ f.original_name }}</div>
+                    <div class="file-sign-meta" id="fileMeta{{ f.id }}">
+                        Ожидает подписания
+                    </div>
+                </div>
+                <div style="display:flex; align-items:center; gap:8px;">
+                    <button class="btn btn-outline btn-sm"
+                            onclick="previewFile({{ f.id }}, '{{ f.original_name }}')"
+                            title="Просмотреть файл перед подписанием">
+                        👁 Просмотр
+                    </button>
+                    <div id="fileStatus{{ f.id }}">
+                        <span class="badge badge-yellow">Ожидает</span>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Кнопка подписания -->
+    <div style="text-align:center; margin:24px 0;">
+        <div class="form-group" style="max-width:300px; margin:0 auto 12px;">
+            <label style="display:flex; align-items:center; gap:8px; cursor:pointer; justify-content:center;">
+                <input type="checkbox" id="isSecretary">
+                Я секретарь комиссии
+            </label>
+        </div>
+        <button id="signBtn" class="btn btn-success btn-lg" onclick="signAllFiles()" disabled>
+            ✍ Подписать все файлы
+        </button>
+        <p id="signProgress" class="hidden" style="margin-top:12px; color:var(--gray);">
+            <span class="spinner"></span> <span id="signProgressText"></span>
+        </p>
+        <div style="margin-top:16px;">
+            <button id="deleteLastBtn" class="btn btn-sm" onclick="deleteLastSignature()"
+                    style="background:var(--gray-light); color:var(--red);" disabled>
+                🗑 Удалить мою последнюю подпись
+            </button>
+            <p id="deleteInfo" style="font-size:12px; color:var(--gray); margin-top:4px;">
+                Выберите сертификат, чтобы удалить подпись
+            </p>
+        </div>
+    </div>
+
+    <!-- Кто подписал -->
+    {% if status.signers %}
+    <div class="card">
+        <h3>👤 Уже подписали</h3>
+        <ul class="signer-list">
+            {% for s in status.signers %}
+            <li class="signer-item">
+                <div class="signer-icon {% if s.is_secretary %}secretary{% else %}expert{% endif %}">
+                    {% if s.is_secretary %}С{% else %}Э{% endif %}
+                </div>
+                <div>
+                    <div style="font-weight:500;">{{ s.cn }}</div>
+                    <div style="font-size:12px; color:var(--gray);">
+                        {% if s.org %}{{ s.org }} · {% endif %}
+                        {% if s.is_secretary %}Секретарь{% else %}Эксперт{% endif %}
+                    </div>
+                </div>
+            </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Модальное окно просмотра файла -->
+<div id="previewModal" class="modal-overlay hidden" onclick="closePreview(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div class="modal-header">
+            <h3 id="previewTitle" style="margin:0; font-size:16px; color:var(--blue);">Просмотр файла</h3>
+            <div style="display:flex; gap:8px; align-items:center;">
+                <a id="previewDownload" href="#" class="btn btn-outline btn-sm" download>⬇ Скачать</a>
+                <button class="btn btn-sm" onclick="closePreview()" style="background:var(--gray-light); font-size:18px; line-height:1; padding:4px 10px;">✕</button>
+            </div>
+        </div>
+        <div id="previewBody" class="modal-body">
+            <div style="text-align:center; padding:40px; color:var(--gray);">
+                <div class="spinner" style="border-color:var(--blue-light); border-top-color:var(--blue); width:32px; height:32px; border-width:3px;"></div>
+                <p style="margin-top:12px;">Загрузка...</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ====================================================================
+// Просмотр файлов
+// ====================================================================
+
+function previewFile(fileId, fileName) {
+    const modal = document.getElementById('previewModal');
+    const title = document.getElementById('previewTitle');
+    const body = document.getElementById('previewBody');
+    const downloadLink = document.getElementById('previewDownload');
+    const ext = fileName.split('.').pop().toLowerCase();
+    const url = '/api/file/' + fileId + '/preview';
+
+    title.textContent = fileName;
+    downloadLink.href = '/api/file/' + fileId + '/content';
+    downloadLink.download = fileName;
+
+    body.innerHTML = '<div style="text-align:center; padding:40px; color:var(--gray);"><div class="spinner" style="border-color:var(--blue-light); border-top-color:var(--blue); width:32px; height:32px; border-width:3px;"></div><p style="margin-top:12px;">Загрузка...</p></div>';
+    modal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    if (ext === 'pdf') {
+        body.innerHTML = '<embed src="' + url + '" type="application/pdf" style="width:100%;height:100%;">';
+        setTimeout(() => {
+            const embed = body.querySelector('embed');
+            if (embed && embed.offsetHeight < 50) {
+                body.innerHTML = '<iframe src="' + url + '" style="width:100%;height:100%;border:none;"></iframe>';
+            }
+        }, 1000);
+    } else if (ext === 'xml') {
+        body.innerHTML = '<iframe src="/api/file/' + fileId + '/preview_xml" style="width:100%;height:100%;border:none;background:#fff;"></iframe>';
+    } else {
+        body.innerHTML = '<div style="text-align:center; padding:40px; color:var(--gray);"><p>Просмотр недоступен</p><a href="' + downloadLink.href + '" class="btn btn-primary" download="' + fileName + '">Скачать файл</a></div>';
+    }
+}
+
+function closePreview(event) {
+    if (event && event.target && !event.target.classList.contains('modal-overlay')) return;
+    document.getElementById('previewModal').classList.add('hidden');
+    document.getElementById('previewBody').innerHTML = '';
+    document.body.style.overflow = '';
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closePreview();
+});
+
+// ====================================================================
+// CryptoPro CAdES Browser Plugin Integration
+// ====================================================================
+
+let certificates = [];
+let selectedCert = null;
+
+// Инициализация плагина
+async function initPlugin() {
+    try {
+        await cadesplugin;
+        document.getElementById('pluginStatus').classList.add('hidden');
+        document.getElementById('mainContent').classList.remove('hidden');
+        await loadCertificates();
+    } catch (e) {
+        console.error('Plugin error:', e);
+        document.getElementById('pluginStatus').classList.add('hidden');
+        document.getElementById('pluginError').classList.remove('hidden');
+    }
+}
+
+// Загрузка сертификатов из нескольких хранилищ (совместимо CSP 4.0 + 5.0)
+async function loadCertificates() {
+    const select = document.getElementById('certSelect');
+    certificates = [];
+    select.innerHTML = '<option value="">Загрузка сертификатов...</option>';
+
+    // Хранилища для поиска (как в десктопной программе):
+    // location: 2 = CADESCOM_CURRENT_USER_STORE, 3 = CADESCOM_LOCAL_MACHINE_STORE
+    // name: "My" = Личные, "Root" = Корневые, "CA" = Промежуточные
+    const stores = [
+        { location: 2, name: "My",   label: "Личное (текущий пользователь)" },
+        { location: 3, name: "My",   label: "Личное (компьютер)" },
+        { location: 2, name: "Root", label: "Корневые (текущий пользователь)" },
+        { location: 3, name: "Root", label: "Корневые (компьютер)" },
+        { location: 2, name: "CA",   label: "Промежуточные (текущий пользователь)" },
+        { location: 3, name: "CA",   label: "Промежуточные (компьютер)" },
+    ];
+
+    const seenThumbprints = new Set();
+
+    for (const storeInfo of stores) {
+        try {
+            const oStore = await cadesplugin.CreateObjectAsync("CAdESCOM.Store");
+
+            // Open(Location, Name, OpenMode) — числовые константы для CSP 4.0 совместимости
+            // OpenMode: 0 = READ_ONLY, 2 = MAXIMUM_ALLOWED
+            try {
+                await oStore.Open(storeInfo.location, storeInfo.name, 2); // MAXIMUM_ALLOWED
+            } catch (e) {
+                // Если MAXIMUM_ALLOWED не работает (нет прав на LocalMachine) — пробуем READ_ONLY
+                try {
+                    await oStore.Open(storeInfo.location, storeInfo.name, 0); // READ_ONLY
+                } catch (e2) {
+                    continue; // Не удалось открыть — пропускаем
+                }
+            }
+
+            const certs = await oStore.Certificates;
+            const count = await certs.Count;
+
+            for (let i = 1; i <= count; i++) {
+                try {
+                    const cert = await certs.Item(i);
+                    const thumbprint = await cert.Thumbprint;
+
+                    // Пропускаем дубли (один сертификат может быть в нескольких хранилищах)
+                    if (seenThumbprints.has(thumbprint)) continue;
+
+                    // Проверяем наличие закрытого ключа
+                    let hasKey = false;
+                    try {
+                        hasKey = await cert.HasPrivateKey();
+                    } catch (e) {
+                        // CSP 4.0: HasPrivateKey может быть свойством, не методом
+                        try { hasKey = await cert.HasPrivateKey; } catch (e2) {}
+                    }
+                    if (!hasKey) continue;
+
+                    // Проверяем срок действия
+                    const validTo = await cert.ValidToDate;
+                    const validToDate = new Date(validTo);
+                    if (validToDate < new Date()) continue;
+
+                    const subjectName = await cert.SubjectName;
+                    let serial = '';
+                    try { serial = await cert.SerialNumber; } catch (e) {}
+
+                    const cn = extractField(subjectName, 'CN');
+                    const org = extractField(subjectName, 'O');
+
+                    seenThumbprints.add(thumbprint);
+                    certificates.push({ cert, cn, org, thumbprint, serial, validTo: validToDate, subjectName, store: storeInfo.label });
+
+                } catch (e) {
+                    // Ошибка при чтении отдельного сертификата — пропускаем
+                    continue;
+                }
+            }
+
+            await oStore.Close();
+        } catch (e) {
+            // Ошибка при открытии хранилища — пропускаем
+            console.log('Store ' + storeInfo.name + ' (loc=' + storeInfo.location + ') skipped:', e.message || e);
+        }
+    }
+
+    // Заполняем выпадающий список
+    select.innerHTML = '<option value="">-- Выберите сертификат --</option>';
+    for (let idx = 0; idx < certificates.length; idx++) {
+        const c = certificates[idx];
+        const opt = document.createElement('option');
+        opt.value = idx;
+        const dateStr = c.validTo.toLocaleDateString('ru-RU');
+        opt.textContent = c.cn + (c.org ? ' (' + c.org + ')' : '') + ' — до ' + dateStr;
+        select.appendChild(opt);
+    }
+
+    if (certificates.length === 0) {
+        select.innerHTML = '<option value="">Нет подходящих сертификатов</option>';
+    }
+
+    select.addEventListener('change', onCertSelect);
+}
+
+function extractField(dn, field) {
+    // Ищем field=value в DN строке
+    const patterns = [
+        new RegExp(field + '\\s*=\\s*"([^"]*)"'),
+        new RegExp(field + '\\s*=\\s*([^,]+)')
+    ];
+    for (const p of patterns) {
+        const m = dn.match(p);
+        if (m) return m[1].trim();
+    }
+    return '';
+}
+
+function onCertSelect() {
+    const idx = parseInt(this.value);
+    const info = document.getElementById('certInfo');
+    const btn = document.getElementById('signBtn');
+    const delBtn = document.getElementById('deleteLastBtn');
+    const delInfo = document.getElementById('deleteInfo');
+
+    if (isNaN(idx) || !certificates[idx]) {
+        selectedCert = null;
+        info.classList.add('hidden');
+        btn.disabled = true;
+        delBtn.disabled = true;
+        delInfo.textContent = 'Выберите сертификат, чтобы удалить подпись';
+        return;
+    }
+
+    selectedCert = certificates[idx];
+    info.innerHTML = `
+        <strong>${selectedCert.cn}</strong><br>
+        ${selectedCert.org ? 'Организация: ' + selectedCert.org + '<br>' : ''}
+        Отпечаток: <code>${selectedCert.thumbprint}</code><br>
+        Действует до: ${selectedCert.validTo.toLocaleDateString('ru-RU')}
+    `;
+    info.classList.remove('hidden');
+    btn.disabled = false;
+    delBtn.disabled = false;
+    delInfo.textContent = 'Удалит все подписи сертификата «' + selectedCert.cn + '» в этой сессии';
+}
+
+// Подписание всех файлов
+async function signAllFiles() {
+    if (!selectedCert) {
+        alert('Выберите сертификат');
+        return;
+    }
+
+    const btn = document.getElementById('signBtn');
+    const progress = document.getElementById('signProgress');
+    const progressText = document.getElementById('signProgressText');
+
+    btn.disabled = true;
+    progress.classList.remove('hidden');
+
+    const fileRows = document.querySelectorAll('[data-file-id]');
+    const isSecretary = document.getElementById('isSecretary').checked;
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (let i = 0; i < fileRows.length; i++) {
+        const fileId = fileRows[i].dataset.fileId;
+        const statusEl = document.getElementById('fileStatus' + fileId);
+        const metaEl = document.getElementById('fileMeta' + fileId);
+
+        progressText.textContent = `Подписание файла ${i + 1} из ${fileRows.length}...`;
+        statusEl.innerHTML = '<span class="badge badge-blue"><span class="spinner" style="border-color:rgba(46,117,182,0.3);border-top-color:var(--blue-light);width:12px;height:12px;border-width:2px;"></span> Подписание...</span>';
+
+        try {
+            // 1. Скачать содержимое файла
+            const response = await fetch('/api/file/' + fileId + '/content');
+            if (!response.ok) throw new Error('Ошибка загрузки файла');
+            const arrayBuf = await response.arrayBuffer();
+
+            // 2. Конвертировать в base64
+            const base64Data = arrayBufferToBase64(arrayBuf);
+
+            // 3. Подписать через CAdES
+            const signatureBase64 = await createDetachedSignature(base64Data, selectedCert.cert);
+
+            // 4. Отправить подпись на сервер
+            const uploadResp = await fetch('/api/file/' + fileId + '/upload_sig', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    signature: signatureBase64,
+                    signer_cn: selectedCert.cn,
+                    signer_org: selectedCert.org,
+                    signer_thumbprint: selectedCert.thumbprint,
+                    signer_serial: selectedCert.serial,
+                    signer_valid_to: selectedCert.validTo.toISOString(),
+                    is_secretary: isSecretary,
+                })
+            });
+
+            const result = await uploadResp.json();
+            if (!uploadResp.ok) {
+                throw new Error(result.error || 'Ошибка сервера');
+            }
+
+            statusEl.innerHTML = '<span class="badge badge-green">✓ Подписан</span>';
+            metaEl.textContent = 'Подписано: ' + result.signed_at;
+            successCount++;
+
+        } catch (e) {
+            console.error('Sign error for file ' + fileId + ':', e);
+            statusEl.innerHTML = '<span class="badge badge-red">✗ Ошибка</span>';
+            metaEl.textContent = 'Ошибка: ' + (e.message || e);
+            errorCount++;
+        }
+    }
+
+    progress.classList.add('hidden');
+    btn.disabled = false;
+
+    if (errorCount === 0) {
+        btn.innerHTML = '✓ Все файлы подписаны';
+        btn.classList.remove('btn-success');
+        btn.classList.add('btn-outline');
+        btn.disabled = true;
+        alert(`Успешно подписано ${successCount} файлов!\nСпасибо за подписание.`);
+    } else {
+        alert(`Подписано: ${successCount}, ошибок: ${errorCount}\nПопробуйте подписать повторно.`);
+    }
+}
+
+// Создание открепленной подписи CAdES-BES
+// Совместимо с КриптоПро CSP 4.0 и 5.0 (три попытки, как в десктопной программе)
+async function createDetachedSignature(base64Data, certObj) {
+    const oSigner = await cadesplugin.CreateObjectAsync("CAdESCOM.CPSigner");
+    await oSigner.propset_Certificate(certObj);
+
+    // Options: включить цепочку сертификатов (обёрнуто в try — CSP 4.0 может не поддерживать)
+    try {
+        await oSigner.propset_Options(1); // CAPICOM_CERTIFICATE_INCLUDE_WHOLE_CHAIN = 1
+    } catch (e) {
+        console.log('propset_Options not supported (CSP 4.0?) — skipping');
+    }
+
+    // Попытка 1: CSP 5.0 API (ContentEncoding + SignCades)
+    try {
+        const oSignedData = await cadesplugin.CreateObjectAsync("CAdESCOM.CadesSignedData");
+        await oSignedData.propset_ContentEncoding(1); // CADESCOM_BASE64_TO_BINARY
+        await oSignedData.propset_Content(base64Data);
+        const sig = await oSignedData.SignCades(oSigner, 1, true); // CAdES-BES, detached
+        console.log('Signed via CSP 5.0 API (ContentEncoding)');
+        return sig;
+    } catch (e) {
+        console.log('CSP 5.0 API failed:', e.message || e, '— trying CSP 4.0 fallback');
+    }
+
+    // Попытка 2: CSP 4.0 API (без ContentEncoding)
+    try {
+        const oSignedData2 = await cadesplugin.CreateObjectAsync("CAdESCOM.CadesSignedData");
+        await oSignedData2.propset_Content(base64Data);
+        const sig = await oSignedData2.SignCades(oSigner, 1, true); // CAdES-BES, detached
+        console.log('Signed via CSP 4.0 API (no ContentEncoding)');
+        return sig;
+    } catch (e) {
+        console.log('CSP 4.0 API (detached) failed:', e.message || e, '— trying attached fallback');
+    }
+
+    // Попытка 3: SignCades с 2 параметрами (присоединённая → откреплённая не вышла)
+    try {
+        const oSignedData3 = await cadesplugin.CreateObjectAsync("CAdESCOM.CadesSignedData");
+        await oSignedData3.propset_Content(base64Data);
+        const sig = await oSignedData3.SignCades(oSigner, 1);
+        console.log('Signed via fallback API (2 params)');
+        return sig;
+    } catch (e) {
+        console.error('All signing methods failed:', e);
+        throw new Error('Не удалось подписать. Проверьте КриптоПро CSP и токен. Ошибка: ' + (e.message || e));
+    }
+}
+
+function arrayBufferToBase64(buffer) {
+    let binary = '';
+    const bytes = new Uint8Array(buffer);
+    const chunkSize = 8192;
+    for (let i = 0; i < bytes.length; i += chunkSize) {
+        const chunk = bytes.subarray(i, i + chunkSize);
+        binary += String.fromCharCode.apply(null, chunk);
+    }
+    return btoa(binary);
+}
+
+// Удаление последней подписи
+async function deleteLastSignature() {
+    if (!selectedCert) {
+        alert('Выберите сертификат, подпись которого нужно удалить');
+        return;
+    }
+    if (!confirm('Удалить все подписи сертификата «' + selectedCert.cn + '» в этой сессии?')) {
+        return;
+    }
+
+    const delBtn = document.getElementById('deleteLastBtn');
+    delBtn.disabled = true;
+    delBtn.textContent = '⏳ Удаление...';
+
+    try {
+        const resp = await fetch('/api/session/{{ session.token }}/delete_last_sig', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ signer_thumbprint: selectedCert.thumbprint })
+        });
+        const result = await resp.json();
+        if (!resp.ok) {
+            throw new Error(result.error || 'Ошибка сервера');
+        }
+        alert('Удалено подписей: ' + result.deleted + '\nПодписант: ' + result.signer);
+        location.reload();
+    } catch (e) {
+        alert('Ошибка: ' + (e.message || e));
+        delBtn.disabled = false;
+        delBtn.textContent = '🗑 Удалить мою последнюю подпись';
+    }
+}
+
+// Запуск
+initPlugin();
+</script>
+{% endblock %}

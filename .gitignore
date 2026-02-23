@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+venv/
+.venv/
+
+# Database
+*.db
+*.sqlite3
+
+# Uploads (user data)
+uploads/
+
+# Environment / secrets
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Node / Puppeteer (не часть проекта)
+node_modules/
+.cache/
+.npm/
+.npm-global/
+.npmrc
+.config/
+.local/
+.wget-hsts
+
+# Logs
+*.log

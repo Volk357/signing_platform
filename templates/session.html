@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block title %}{{ session.title }}{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:start; flex-wrap:wrap; gap:12px;">
+        <div>
+            <h2 style="margin-bottom:4px;">{{ session.title }}</h2>
+            <p style="color:var(--gray); font-size:13px;">
+                Создано: {{ session.created_at }} ·
+                Ссылка до: {{ expires_display }}
+                {% if expired %}
+                    · <span class="badge badge-red">Ссылка истекла</span>
+                {% endif %}
+                ·
+                {% if session.is_active %}
+                    <span class="badge badge-blue">Активна</span>
+                {% else %}
+                    <span class="badge badge-gray">Закрыта</span>
+                {% endif %}
+            </p>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="{{ url_for('api.expert_sign', token=session.token) }}" class="btn btn-primary btn-sm" target="_blank">&#9997; Подписать</a>
+            <a href="{{ url_for('sessions.session_download', token=session.token) }}" class="btn btn-success btn-sm">&#128230; Скачать ZIP</a>
+
+            {% if expired %}
+            <form method="POST" action="{{ url_for('sessions.session_extend', token=session.token) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-primary btn-sm"
+                        title="Продлить ссылку ещё на 14 дней">
+                    &#128260; Продлить ссылку
+                </button>
+            </form>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('sessions.session_toggle', token=session.token) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                {% if session.is_active %}
+                <button type="submit" class="btn btn-danger btn-sm"
+                        onclick="return confirm('Закрыть сессию? Эксперты больше не смогут подписать.')">
+                    Закрыть сессию
+                </button>
+                {% else %}
+                <button type="submit" class="btn btn-outline btn-sm">Открыть сессию</button>
+                {% endif %}
+            </form>
+            <form method="POST" action="{{ url_for('sessions.session_delete', token=session.token) }}" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="btn btn-sm" style="background:var(--gray-light); color:var(--red);"
+                        onclick="return confirm('Удалить сессию и все файлы? Это действие необратимо.')">
+                    &#128465; Удалить
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="status-grid">
+    <div class="status-card">
+        <div class="number">{{ status.total_files }}</div>
+        <div class="label">Файлов</div>
+    </div>
+    <div class="status-card">
+        <div class="number">{{ status.signers|length }}</div>
+        <div class="label">Подписали</div>
+    </div>
+    <div class="status-card">
+        <div class="number">{{ session.experts_count }}</div>
+        <div class="label">Всего нужно</div>
+    </div>
+    <div class="status-card">
+        <div class="number" style="color:{% if status.signers|length >= session.experts_count %}var(--green){% else %}var(--yellow){% endif %};">
+            {% if status.signers|length >= session.experts_count %}&#10003;{% else %}{{ session.experts_count - status.signers|length }}{% endif %}
+        </div>
+        <div class="label">{% if status.signers|length >= session.experts_count %}Все подписали{% else %}Ожидают{% endif %}</div>
+    </div>
+</div>
+
+<div class="card">
+    <h3>&#128279; Ссылка для экспертов</h3>
+    <p style="font-size:13px; color:var(--gray); margin-bottom:8px;">
+        Отправьте эту ссылку экспертам — они смогут подписать файлы в браузере
+        {% if not expired %}
+            (действует до {{ expires_display }})
+        {% endif %}
+    </p>
+    {% if expired %}
+    <div style="background:var(--red-bg); border:1px solid #f5c6cb; border-radius:6px; padding:10px 14px; font-size:13px; color:var(--red); margin-bottom:8px;">
+        &#9888; Ссылка истекла. Продлите её, чтобы эксперты могли подписать.
+    </div>
+    {% endif %}
+    <div class="link-box">
+        <input type="text" id="signUrl" value="{{ sign_url }}" readonly>
+        <button class="btn btn-primary btn-sm" onclick="copyLink()">Копировать</button>
+    </div>
+    <div id="copyOk" class="hidden" style="color:var(--green); font-size:13px; margin-top:4px;">&#10003; Скопировано</div>
+</div>
+
+<div class="card">
+    <h3>&#128196; Файлы и подписи</h3>
+    {% for f in status.files %}
+    <div class="file-sign-row">
+        <div class="file-sign-info">
+            <div class="file-sign-name">{{ f.name }}</div>
+            <div class="file-sign-meta">{{ f.size }} · SHA256: {{ f.hash }}</div>
+        </div>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+            {% if f.sig_count == 0 %}
+                <span class="badge badge-yellow">Нет подписей</span>
+            {% else %}
+                {% for s in f.signers %}
+                <span class="badge {% if s.is_secretary %}badge-blue{% else %}badge-green{% endif %}"
+                      title="{{ s.signed_at }}">
+                    {% if s.is_secretary %}&#128271;{% else %}&#10003;{% endif %}
+                    {{ s.cn[:25] }}
+                </span>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+{% if status.signers %}
+<div class="card">
+    <h3>&#128100; Кто подписал</h3>
+    <ul class="signer-list">
+        {% for s in status.signers %}
+        <li class="signer-item">
+            <div class="signer-icon {% if s.is_secretary %}secretary{% else %}expert{% endif %}">
+                {% if s.is_secretary %}С{% else %}Э{% endif %}
+            </div>
+            <div>
+                <div style="font-weight:500;">{{ s.cn }}</div>
+                <div style="font-size:12px; color:var(--gray);">
+                    {% if s.org %}{{ s.org }} · {% endif %}
+                    {% if s.is_secretary %}Секретарь{% else %}Эксперт{% endif %}
+                    · Подписал файлов: {{ s.files_signed }}
+                </div>
+            </div>
+        </li>
+        {% endfor %}
+    </ul>
+</div>
+{% endif %}
+
+<script>
+function copyLink() {
+    var input = document.getElementById('signUrl');
+    var text = input.value;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function() { showCopyOk(); }).catch(function() { fallbackCopy(input); });
+    } else {
+        fallbackCopy(input);
+    }
+}
+function fallbackCopy(input) {
+    input.select();
+    input.setSelectionRange(0, 99999);
+    try { document.execCommand('copy'); showCopyOk(); } catch (e) { alert('Не удалось скопировать. Выделите ссылку и нажмите Ctrl+C.'); }
+}
+function showCopyOk() {
+    document.getElementById('copyOk').classList.remove('hidden');
+    setTimeout(function() { document.getElementById('copyOk').classList.add('hidden'); }, 2000);
+}
+setInterval(function() { location.reload(); }, 15000);
+</script>
+{% endblock %}

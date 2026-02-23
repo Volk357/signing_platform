@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Ошибка {{ code }}{% endblock %}
+{% block content %}
+<div style="text-align:center; padding:60px 20px;">
+    <p style="font-size:64px; margin-bottom:12px;">{{ code }}</p>
+    <p style="font-size:18px; color:var(--gray);">{{ message }}</p>
+    <a href="/" class="btn btn-outline" style="margin-top:20px;">На главную</a>
+</div>
+{% endblock %}

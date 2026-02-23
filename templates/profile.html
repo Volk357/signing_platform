@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Профиль{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width:500px; margin:0 auto;">
+    <h2>Профиль</h2>
+    <div style="background:var(--gray-light); border-radius:6px; padding:14px; margin-bottom:20px; font-size:14px;">
+        <strong>{{ current_user.full_name or current_user.login }}</strong><br>
+        Логин: <code>{{ current_user.login }}</code><br>
+        Роль: {{ 'Администратор' if current_user.role == 'admin' else 'Секретарь' }}<br>
+        Создан: {{ current_user.created_at }}
+    </div>
+
+    <h3>Сменить пароль</h3>
+    <form method="POST">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+            <label>Текущий пароль</label>
+            <input type="password" name="old_password" class="form-control" required>
+        </div>
+        <div class="form-group">
+            <label>Новый пароль (мин. 6 символов)</label>
+            <input type="password" name="new_password" class="form-control" required minlength="6">
+        </div>
+        <div class="form-group">
+            <label>Подтвердите новый пароль</label>
+            <input type="password" name="confirm_password" class="form-control" required>
+        </div>
+        <div style="display:flex; gap:12px; margin-top:20px;">
+            <button type="submit" class="btn btn-primary">Сменить пароль</button>
+            <a href="{{ url_for('sessions.dashboard') }}" class="btn btn-outline">Отмена</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Пользователи{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="margin:0;">Пользователи</h2>
+        <a href="{{ url_for('admin.create_user') }}" class="btn btn-primary">+ Новый пользователь</a>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>ФИО</th>
+                <th>Логин</th>
+                <th>Роль</th>
+                <th>Сессий</th>
+                <th>Создан</th>
+                <th>Статус</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in users %}
+            {% set u = item.user %}
+            <tr style="{% if not u.is_active %}opacity:0.5;{% endif %}">
+                <td><strong>{{ u.full_name or '—' }}</strong></td>
+                <td><code>{{ u.login }}</code></td>
+                <td>
+                    {% if u.role == 'admin' %}
+                        <span class="badge badge-blue">Админ</span>
+                    {% else %}
+                        <span class="badge badge-green">Секретарь</span>
+                    {% endif %}
+                </td>
+                <td>{{ item.session_count }}</td>
+                <td style="font-size:13px;">{{ u.created_at }}</td>
+                <td>
+                    {% if u.is_active %}
+                        <span class="badge badge-green">Активен</span>
+                    {% else %}
+                        <span class="badge badge-red">Отключён</span>
+                    {% endif %}
+                </td>
+                <td style="white-space:nowrap;">
+                    <a href="{{ url_for('admin.edit_user', user_id=u.id) }}" class="btn btn-outline btn-sm">&#9998; Изменить</a>
+                    {% if u.id != current_user.id %}
+                    <form method="POST" action="{{ url_for('admin.toggle_user', user_id=u.id) }}" style="display:inline;">
+                        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                        {% if u.is_active %}
+                        <button type="submit" class="btn btn-sm" style="background:var(--gray-light); color:var(--red);"
+                                onclick="return confirm('Отключить пользователя «{{ u.full_name }}»?')">
+                            Отключить
+                        </button>
+                        {% else %}
+                        <button type="submit" class="btn btn-sm" style="background:var(--green-bg); color:var(--green);">
+                            Включить
+                        </button>
+                        {% endif %}
+                    </form>
+                    {% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

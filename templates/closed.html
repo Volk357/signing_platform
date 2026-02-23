@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Сессия закрыта{% endblock %}
+{% block content %}
+<div style="text-align:center; padding:60px 20px;">
+    {% if reason == 'expired' %}
+        <p style="font-size:48px; margin-bottom:12px;">⏰</p>
+        <h2 style="margin-bottom:8px;">Срок ссылки истёк</h2>
+        <p style="color:var(--gray);">{{ session.title }}</p>
+        <p style="color:var(--red); margin-top:8px;">Ссылка была действительна до {{ expires_at }}</p>
+        <p style="color:var(--gray); margin-top:8px;">Обратитесь к секретарю для продления</p>
+    {% else %}
+        <p style="font-size:48px; margin-bottom:12px;">🔒</p>
+        <h2 style="margin-bottom:8px;">Сессия подписания закрыта</h2>
+        <p style="color:var(--gray);">{{ session.title }}</p>
+        <p style="color:var(--gray); margin-top:8px;">Обратитесь к секретарю экспертной комиссии</p>
+    {% endif %}
+</div>
+{% endblock %}

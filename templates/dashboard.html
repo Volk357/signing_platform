@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Панель управления{% endblock %}
+
+{% block content %}
+<div class="card">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:20px;">
+        <h2 style="margin:0;">Сессии подписания</h2>
+        <a href="{{ url_for('sessions.create_session') }}" class="btn btn-primary">+ Новая сессия</a>
+    </div>
+
+    {% if sessions %}
+    <table>
+        <thead>
+            <tr>
+                <th>Название</th>
+                {% if current_user.role == 'admin' %}<th>Секретарь</th>{% endif %}
+                <th>Дата</th>
+                <th>Ссылка до</th>
+                <th>Файлов</th>
+                <th>Подписали</th>
+                <th>Статус</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for s in sessions %}
+            <tr>
+                <td><strong>{{ s.title }}</strong></td>
+                {% if current_user.role == 'admin' %}<td style="font-size:13px;">{{ s.creator_name }}</td>{% endif %}
+                <td style="white-space:nowrap;">{{ s.created_at }}</td>
+                <td style="white-space:nowrap; font-size:12px;">{{ s.expires_at }}</td>
+                <td>{{ s.total_files }}</td>
+                <td>
+                    {{ s.total_signers }} / {{ s.signers_count }}
+                    <div class="progress-bar-wrap" style="width:80px;">
+                        <div class="progress-bar-fill"
+                             style="width:{{ ((s.total_signers / s.signers_count) * 100)|int if s.signers_count else 0 }}%;"></div>
+                    </div>
+                </td>
+                <td>
+                    {% if not s.is_active %}
+                        <span class="badge badge-gray">Закрыта</span>
+                    {% elif s.is_expired %}
+                        <span class="badge badge-red">Истекла</span>
+                    {% elif s.total_signers >= s.signers_count %}
+                        <span class="badge badge-green">Все подписали</span>
+                    {% else %}
+                        <span class="badge badge-blue">Активна</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <a href="{{ url_for('sessions.session_detail', token=s.token) }}" class="btn btn-outline btn-sm">Открыть</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    {% else %}
+    <div style="text-align:center; padding:40px; color:var(--gray);">
+        <p style="font-size:18px; margin-bottom:12px;">Сессий пока нет</p>
+        <p>Создайте первую сессию для подписания документов</p>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
